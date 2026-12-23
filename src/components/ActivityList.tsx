@@ -1,13 +1,15 @@
 // Expenses and payments, newest first. Used by the Activity tab and the group screen.
 import { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Avatar, T } from './ui';
 import { Icon } from './Icon';
 import { money, tx, useLang } from '../lib/i18n';
-import { ME, people, splitEqually, useStore } from '../lib/store';
-import { colors, radius } from '../lib/theme';
+import { expenseShares, ME, people, useStore } from '../lib/store';
+import { colors } from '../lib/theme';
 
 export function ActivityList({ groupId }: { groupId?: string }) {
+  const router = useRouter();
   const { t, lang, isRTL } = useLang();
   const { expenses, settlements, groups } = useStore();
   const name = (p: keyof typeof people) => (p === ME ? t.you : people[p][lang]);
@@ -19,27 +21,31 @@ export function ActivityList({ groupId }: { groupId?: string }) {
   for (const e of expenses) {
     if (groupId && e.groupId !== groupId) continue;
     const g = groups.find((x) => x.id === e.groupId)!;
-    const share = splitEqually(e.amount, e.splitAmong)[ME] ?? 0;
+    const share = expenseShares(e)[ME] ?? 0;
     const mine = (e.paidBy === ME ? e.amount : 0) - share; // + I lent, − I borrowed
     items.push({
       key: e.id,
       daysAgo: e.daysAgo,
       el: (
-        <View style={st.row}>
-          <Avatar src={people[e.paidBy].photo} size={40} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/expense/[id]', params: { id: e.id } })}
+          style={st.row}
+        >
+          <Avatar src={people[e.paidBy].photo} size={44} />
           <View style={{ flex: 1 }}>
-            <T w={500} numberOfLines={1}>{tx(e.title, lang)}</T>
+            <T w={600} numberOfLines={1}>{tx(e.title, lang)}</T>
             <T size={12} color={colors.muted} numberOfLines={1}>
-              {t.paidBy(name(e.paidBy))} · {groupId ? when(e.daysAgo) : g.name[lang]}
+              {when(e.daysAgo)} · {groupId ? t.paidBy(name(e.paidBy)) : g.name[lang]}
             </T>
           </View>
           <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-            <T w={500}>{money(e.amount, lang)}</T>
-            <T size={11} color={mine < 0 ? colors.red : colors.muted}>
+            <T w={600}>{money(e.amount, lang)}</T>
+            <T size={12} color={mine < 0 ? colors.accent : mine > 0 ? colors.green : colors.muted}>
               {mine === 0 ? t.notInvolved : mine > 0 ? t.youLent(money(mine, lang)) : t.youBorrowed(money(-mine, lang))}
             </T>
           </View>
-        </View>
+        </Pressable>
       ),
     });
   }
@@ -53,13 +59,18 @@ export function ActivityList({ groupId }: { groupId?: string }) {
       el: (
         <View style={st.row}>
           <View style={st.payIcon}>
-            <Icon name="check" size={18} color="#FFFFFF" stroke={2.2} />
+            <Icon name="check" size={18} color="#FFFFFF" stroke={2.4} />
           </View>
           <View style={{ flex: 1 }}>
-            <T w={500} numberOfLines={1}>{s.to === ME ? t.paidYou(name(s.from)) : s.from === ME ? t.youPaid(name(s.to)) : t.paidTo(name(s.from), name(s.to))}</T>
-            <T size={12} color={colors.muted}>{groupId ? when(s.daysAgo) : g.name[lang]}</T>
+            <T w={600} numberOfLines={1}>
+              {s.to === ME ? t.paidYou(name(s.from)) : s.from === ME ? t.youPaid(name(s.to)) : t.paidTo(name(s.from), name(s.to))}
+            </T>
+            <T size={12} color={colors.muted}>
+              {when(s.daysAgo)}
+              {groupId ? '' : ` · ${g.name[lang]}`}
+            </T>
           </View>
-          <T w={500}>{money(s.amount, lang)}</T>
+          <T w={600} color={colors.green}>{money(s.amount, lang)}</T>
         </View>
       ),
     });
@@ -67,23 +78,16 @@ export function ActivityList({ groupId }: { groupId?: string }) {
 
   items.sort((a, b) => a.daysAgo - b.daysAgo);
   if (items.length === 0) return <T color={colors.muted}>{t.noExpenses}</T>;
-  return <View style={{ gap: 8 }}>{items.map((i) => <View key={i.key}>{i.el}</View>)}</View>;
+  return <View style={{ gap: 4 }}>{items.map((i) => <View key={i.key}>{i.el}</View>)}</View>;
 }
 
 const st = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.tile,
-    padding: 12,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   payIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.ink,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',
   },

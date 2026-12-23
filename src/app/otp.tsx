@@ -41,7 +41,7 @@ export default function Otp() {
             key={i}
             style={[
               st.cell,
-              code.length === i && { borderColor: colors.ink },
+              code.length === i && { borderColor: colors.accent, backgroundColor: '#FFFFFF' },
               error && { borderColor: colors.red },
             ]}
           >
@@ -80,7 +80,7 @@ const st = StyleSheet.create({
     height: 64,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',

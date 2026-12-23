@@ -8,7 +8,7 @@ import { colors, radius } from '../lib/theme';
 
 export function GroupRow({ group }: { group: Group }) {
   const router = useRouter();
-  const { t, lang, isRTL } = useLang();
+  const { t, lang } = useLang();
   const net = useStore().myGroupNet(group.id);
 
   return (
@@ -20,20 +20,14 @@ export function GroupRow({ group }: { group: Group }) {
       <View style={st.emoji}>
         <T size={20} style={{ textAlign: 'center' }}>{group.emoji}</T>
       </View>
-      <View style={{ flex: 1, gap: 4 }}>
-        <T w={500}>{group.name[lang]}</T>
-        <AvatarStack srcs={group.members.map((m) => people[m].photo)} size={20} ring={colors.surface} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T w={600}>{group.name[lang]}</T>
+        <T size={12} color={net === 0 ? colors.muted : net > 0 ? colors.green : colors.accent}>
+          {net === 0 ? t.settled : net > 0 ? t.owedLabel : t.oweLabel}
+          {net !== 0 ? ` · ${money(Math.abs(net), lang)}` : ''}
+        </T>
       </View>
-      <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-        {net === 0 ? (
-          <T size={12} color={colors.muted}>{t.settled}</T>
-        ) : (
-          <>
-            <T size={11} color={colors.muted}>{net > 0 ? t.owedLabel : t.oweLabel}</T>
-            <T w={500} color={net > 0 ? colors.ink : colors.red}>{money(Math.abs(net), lang)}</T>
-          </>
-        )}
-      </View>
+      <AvatarStack srcs={group.members.map((m) => people[m].photo)} size={26} ring={colors.surface} />
     </Pressable>
   );
 }
@@ -44,7 +38,7 @@ const st = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: colors.surface,
-    borderRadius: radius.tile,
+    borderRadius: radius.card,
     padding: 12,
   },
   emoji: {

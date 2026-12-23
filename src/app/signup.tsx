@@ -58,12 +58,12 @@ export default function Signup() {
 
 const st = StyleSheet.create({
   field: {
-    backgroundColor: colors.surface,
     borderRadius: radius.field,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: colors.ink,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    backgroundColor: '#FFFFFF',
   },
   input: {
     flex: 1,

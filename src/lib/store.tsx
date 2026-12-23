@@ -31,6 +31,10 @@ export type Expense = {
   amount: number; // fils
   paidBy: PersonId;
   splitAmong: PersonId[];
+  // exact fils per person when split by amounts or shares; empty means equal split
+  shares?: Partial<Record<PersonId, number>>;
+  mode?: 'equal' | 'amounts' | 'shares';
+  units?: Partial<Record<PersonId, number>>; // number of shares per person (mode 'shares')
   daysAgo: number;
   receipt?: string;
 };
@@ -55,6 +59,7 @@ const seedExpenses: Expense[] = [
   { id: 'e1', groupId: 'aqaba', title: { en: 'Hotel', ar: 'الفندق' }, amount: 240000, paidBy: 'me', splitAmong: ['me', 'sara', 'layan', 'ahmad'], daysAgo: 3 },
   { id: 'e2', groupId: 'aqaba', title: { en: 'Fuel', ar: 'بنزين' }, amount: 60000, paidBy: 'ahmad', splitAmong: ['me', 'sara', 'layan', 'ahmad'], daysAgo: 3 },
   { id: 'e3', groupId: 'aqaba', title: { en: 'Dinner at the beach', ar: 'عشا على البحر' }, amount: 84000, paidBy: 'sara', splitAmong: ['me', 'sara', 'layan', 'ahmad'], daysAgo: 2 },
+  { id: 'e7', groupId: 'aqaba', title: { en: 'Boat trip', ar: 'رحلة القارب' }, amount: 72000, paidBy: 'me', splitAmong: ['me', 'sara', 'layan'], daysAgo: 0 },
   { id: 'e4', groupId: 'flat', title: { en: 'Electricity', ar: 'الكهربا' }, amount: 45000, paidBy: 'yazan', splitAmong: ['me', 'yazan', 'khaled'], daysAgo: 1 },
   { id: 'e5', groupId: 'flat', title: { en: 'Internet', ar: 'الإنترنت' }, amount: 30000, paidBy: 'me', splitAmong: ['me', 'yazan', 'khaled'], daysAgo: 6 },
   { id: 'e6', groupId: 'netflix', title: { en: 'Netflix · December', ar: 'نتفلكس · كانون الأول' }, amount: 9000, paidBy: 'rana', splitAmong: ['me', 'rana', 'layan'], daysAgo: 0 },
@@ -63,6 +68,10 @@ const seedExpenses: Expense[] = [
 const seedSettlements: Settlement[] = [
   { id: 's1', groupId: 'aqaba', from: 'layan', to: 'me', amount: 30000, daysAgo: 1 },
 ];
+
+// Who paid the payer back for an expense (sample until the database tracks it per expense).
+// key: expense id → people who are done
+const seedPaidBack: Record<string, PersonId[]> = { e7: ['layan'], e1: ['layan'] };
 
 /* ---------- maths ---------- */
 
@@ -79,6 +88,26 @@ export function splitEqually(amount: number, among: PersonId[]): Record<string, 
   return out;
 }
 
+// What each person's part of an expense is, in fils.
+export function expenseShares(e: Expense): Record<string, number> {
+  return e.shares ? (e.shares as Record<string, number>) : splitEqually(e.amount, e.splitAmong);
+}
+
+// Split an amount by share counts (2 shares pays twice 1 share) without losing a fils.
+export function splitByUnits(amount: number, units: Partial<Record<PersonId, number>>): Record<string, number> {
+  const entries = Object.entries(units).filter(([, u]) => (u ?? 0) > 0) as [string, number][];
+  const total = entries.reduce((a, [, u]) => a + u, 0);
+  const out: Record<string, number> = {};
+  if (!total) return out;
+  let given = 0;
+  entries.forEach(([p, u], i) => {
+    const v = i === entries.length - 1 ? amount - given : Math.floor((amount * u) / total);
+    out[p] = v;
+    given += v;
+  });
+  return out;
+}
+
 // Net per person in a group: + means others owe them, − means they owe.
 export function groupNets(groupId: string, expenses: Expense[], settlements: Settlement[]) {
   const net: Record<string, number> = {};
@@ -86,7 +115,7 @@ export function groupNets(groupId: string, expenses: Expense[], settlements: Set
   for (const e of expenses) {
     if (e.groupId !== groupId) continue;
     add(e.paidBy, e.amount);
-    const shares = splitEqually(e.amount, e.splitAmong);
+    const shares = expenseShares(e);
     for (const p in shares) add(p, -shares[p]);
   }
   for (const s of settlements) {
@@ -131,6 +160,7 @@ type Store = {
   // what I owe / am owed, per person, across all groups
   myBalances: () => { person: PersonId; amount: number; groupId: string }[];
   myGroupNet: (groupId: string) => number;
+  paidBack: Record<string, PersonId[]>;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -140,6 +170,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState(seedGroups);
   const [expenses, setExpenses] = useState(seedExpenses);
   const [settlements, setSettlements] = useState(seedSettlements);
+  const [paidBack] = useState(seedPaidBack);
 
   const transfers = useCallback(
     (groupId: string) => simplify(groupNets(groupId, expenses, settlements)),
@@ -159,6 +190,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return id;
       },
       transfers,
+      paidBack,
       myGroupNet: (groupId) => groupNets(groupId, expenses, settlements)[ME] ?? 0,
       myBalances: () => {
         const rows: { person: PersonId; amount: number; groupId: string }[] = [];
@@ -171,7 +203,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return rows.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
       },
     }),
-    [groups, expenses, settlements, transfers],
+    [groups, expenses, settlements, transfers, paidBack],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
