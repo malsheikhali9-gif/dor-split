@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Dor",
+    "slug": "dor-split",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.dor.split",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Dor uses your photos to attach a receipt to an expense or payment."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#111111",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dor.split"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-image",
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dor uses your photos to attach a receipt to an expense or payment."
+        }
+      ]
+    ],
+    "scheme": "dor"
+  }
+}
