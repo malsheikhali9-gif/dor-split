@@ -39,6 +39,15 @@
         }
       ]
     ],
-    "scheme": "dor"
+    "scheme": "dor",
+    "owner": "malsheikhali9s-team",
+    "extra": {
+      "eas": {
+        "projectId": "10c69dab-13fa-4219-82ab-2bce0647642d"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }

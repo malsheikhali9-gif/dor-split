@@ -106,6 +106,63 @@ const en = {
   back: 'Back',
   notifications: 'Notifications',
   remove: 'Remove',
+
+  // split screen
+  splitWith: 'Split with',
+  peopleN: (n: number) => `${n} people`,
+  equally: 'Equally',
+  amounts: 'Amounts',
+  shares: 'Shares',
+  eachPays: 'Each person pays',
+  leftToAssign: 'Left to assign',
+  tooMuch: 'Over the total by',
+  allAssigned: 'All assigned',
+  totalShares: (n: number) => `${n} shares`,
+  totalSharesLabel: 'Total shares',
+  pctOfBill: (p: number) => `${p}% of bill`,
+  sharesSub: (n: number, a: string) => `${n} ${n === 1 ? 'share' : 'shares'} · ${a}`,
+  covered: 'Covered',
+  addPeople: 'Add people',
+  searchContacts: 'Search contacts',
+  add: 'Add',
+  edit: 'Edit',
+  todayPaidBy: (name: string) => `Today · Paid by ${name}`,
+  close: 'Close',
+  moreOptions: 'More options',
+
+  // request (what I owe)
+  requested: (name: string) => `${name} requested`,
+  yourShareIn: (group: string) => `Your share in ${group}`,
+  splitWays: (n: number) => `Split ${n} ways`,
+  groupLabel: 'Group',
+  totalBill: 'Group total',
+  yourShare: 'Your share',
+  alreadyPaid: (names: string) => `${names} already paid`,
+  remindLater: 'Remind me later',
+  viewExpenses: 'View expenses',
+  messageTo: (name: string) => `Message ${name}`,
+  reportProblem: 'Report a problem',
+  decline: 'Decline request',
+  remindLaterDone: "We'll remind you tomorrow",
+
+  // expense detail (what others owe me)
+  collected: 'Collected',
+  nOfMPaid: (n: number, m: number) => `${n} of ${m} paid`,
+  ofTotal: (a: string) => `of ${a}`,
+  waitingOn: (names: string) => `Waiting on ${names}`,
+  everyonePaid: 'Everyone paid',
+  paidStatus: 'Paid',
+  pendingStatus: 'Pending',
+  remindBtn: 'Remind',
+  sentBtn: 'Sent',
+  reminderSent: (name: string) => `Reminder sent to ${name}`,
+  nudge: (a: string) => `They'll get a nudge to pay ${a}`,
+  undo: 'Undo',
+  yourShareCovered: 'Your share · covered',
+  paidByX: (name: string) => `Paid by ${name}`,
+  peopleOweYou: (n: number) => `${n} ${n === 1 ? 'person owes' : 'people owe'} you`,
+  youOweN: (n: number) => `You owe ${n} ${n === 1 ? 'person' : 'people'}`,
+  and: 'and',
 };
 
 type Dict = typeof en;
@@ -213,6 +270,60 @@ const ar: Dict = {
   back: 'رجوع',
   notifications: 'التنبيهات',
   remove: 'شيل',
+
+  splitWith: 'التقسيم مع',
+  peopleN: (n) => `${n} أشخاص`,
+  equally: 'بالتساوي',
+  amounts: 'مبالغ',
+  shares: 'حصص',
+  eachPays: 'كل واحد بيدفع',
+  leftToAssign: 'متبقّي للتوزيع',
+  tooMuch: 'زايد عن المجموع',
+  allAssigned: 'انوزّع كله',
+  totalShares: (n) => `${n} حصص`,
+  totalSharesLabel: 'مجموع الحصص',
+  pctOfBill: (p) => `${p}% من الفاتورة`,
+  sharesSub: (n, a) => `${n} ${n === 1 ? 'حصة' : 'حصص'} · ${a}`,
+  covered: 'مغطّى',
+  addPeople: 'أضف أشخاص',
+  searchContacts: 'دوّر بجهات الاتصال',
+  add: 'أضف',
+  edit: 'عدّل',
+  todayPaidBy: (name) => `اليوم · الدافع: ${name}`,
+  close: 'سكّر',
+  moreOptions: 'خيارات أكتر',
+
+  requested: (name) => `طلب من ${name}`,
+  yourShareIn: (group) => `حصتك بـ${group}`,
+  splitWays: (n) => `مقسومة على ${n}`,
+  groupLabel: 'المجموعة',
+  totalBill: 'مجموع المجموعة',
+  yourShare: 'حصتك',
+  alreadyPaid: (names) => `${names} دفعوا`,
+  remindLater: 'ذكّرني بعدين',
+  viewExpenses: 'شوف المصاريف',
+  messageTo: (name) => `راسل ${name}`,
+  reportProblem: 'بلّغ عن مشكلة',
+  decline: 'ارفض الطلب',
+  remindLaterDone: 'رح نذكّرك بكرا',
+
+  collected: 'انجمع',
+  nOfMPaid: (n, m) => `${n} من ${m} دفعوا`,
+  ofTotal: (a) => `من أصل ${a}`,
+  waitingOn: (names) => `بانتظار ${names}`,
+  everyonePaid: 'الكل دفع',
+  paidStatus: 'دفع',
+  pendingStatus: 'بانتظار',
+  remindBtn: 'ذكّر',
+  sentBtn: 'انبعت',
+  reminderSent: (name) => `انبعت تذكير لـ${name}`,
+  nudge: (a) => `رح يوصله تنبيه يدفع ${a}`,
+  undo: 'تراجع',
+  yourShareCovered: 'حصتك · مغطّاة',
+  paidByX: (name) => `الدافع: ${name}`,
+  peopleOweYou: (n) => `${n} ${n === 1 ? 'شخص عليه' : 'أشخاص عليهم'} إلك`,
+  youOweN: (n) => `عليك لـ${n} ${n === 1 ? 'شخص' : 'أشخاص'}`,
+  and: 'و',
 };
 
 export type Lang = 'en' | 'ar';
@@ -249,6 +360,19 @@ export function money(fils: number, lang: Lang, signed = false) {
   const n = (abs / 1000).toFixed(abs % 10 === 0 ? 2 : 3);
   // \u2066…\u2069 keeps "+50.00" in the right order inside Arabic text
   return lang === 'ar' ? `\u2066${sign}${n}\u2069 د.أ` : `${sign}JD ${n}`;
+}
+
+// Number and currency apart, for big amounts with a small grey currency.
+export function moneyParts(fils: number, lang: Lang) {
+  const abs = Math.abs(fils);
+  return { num: (abs / 1000).toFixed(abs % 10 === 0 ? 2 : 3), cur: lang === 'ar' ? 'د.أ' : 'JD' };
+}
+
+// "Sara, Layan and Ahmad"
+export function joinNames(names: string[], and: string) {
+  if (names.length <= 1) return names.join('');
+  const sep = and === 'و' ? '، ' : ', ';
+  return `${names.slice(0, -1).join(sep)} ${and}${and === 'و' ? '' : ' '}${names[names.length - 1]}`;
 }
 
 // Keeps phone numbers and codes left-to-right inside Arabic text.

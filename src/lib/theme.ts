@@ -9,7 +9,12 @@ export const colors = {
   track: '#E6E6E6', // progress bar background
   line: 'rgba(0,0,0,0.06)',
   red: '#E5484D',
+  redSoft: '#FDECEC', // "Remove" pill
   warn: '#C98A12',
+  accent: '#FF5A1F', // orange: left to assign, due, focus ring, progress
+  green: '#1E9E55', // paid
+  pending: '#E8890C', // waiting
+  glass: 'rgba(255,255,255,0.94)', // menus and sheets
   // dark hero (top of Home, Pay) and the bottom navigation
   dark: '#050505',
   darkInk: '#FFFFFF',
@@ -19,7 +24,8 @@ export const colors = {
 };
 
 export const radius = {
-  tile: 16, // list rows, cards
+  tile: 16, // list rows
+  card: 20, // grey cards
   field: 16,
   hero: 36,
   pill: 999,
@@ -40,3 +46,6 @@ export const fonts = {
 } as const;
 
 export type Weight = keyof typeof fonts;
+
+// One colour per person in split bars and legends, in member order.
+export const personColors = ['#C98BF5', '#FFD21F', '#A27F86', '#B3B3B3', '#7FB6F5', '#8BD69A', '#F5A07F'];

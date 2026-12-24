@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
-import { Avatar, IconButton, SectionHead, T } from '../../components/ui';
+import { Avatar, AvatarStack, BigMoney, Card, IconButton, Progress, SectionHead, T, TopToast } from '../../components/ui';
 import { GroupRow } from '../../components/GroupRow';
 import { money, useLang } from '../../lib/i18n';
 import { ME, people, useStore } from '../../lib/store';
@@ -19,9 +19,12 @@ export default function Home() {
   const me = people[ME];
 
   const rows = store.myBalances();
-  const owed = rows.filter((r) => r.amount > 0).reduce((a, r) => a + r.amount, 0);
-  const owe = -rows.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0);
+  const owedRows = rows.filter((r) => r.amount > 0);
+  const oweRows = rows.filter((r) => r.amount < 0);
+  const owed = owedRows.reduce((a, r) => a + r.amount, 0);
+  const owe = -oweRows.reduce((a, r) => a + r.amount, 0);
   const net = owed - owe;
+  const debtors = [...new Set(owedRows.map((r) => r.person))];
 
   const invite = async () => {
     await Clipboard.setStringAsync('https://dor.app/join/aqaba');
@@ -29,7 +32,7 @@ export default function Home() {
     setTimeout(() => setToast(''), 1800);
   };
 
-  const firstDebt = rows.find((r) => r.amount < 0);
+  const firstDebt = oweRows[0];
   const actions: { icon: IconName; label: string; go: () => void }[] = [
     { icon: 'plus', label: t.addExpense, go: () => router.push('/add-expense') },
     {
@@ -48,52 +51,43 @@ export default function Home() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
         style={{ direction: isRTL ? 'rtl' : 'ltr' }}
-        contentContainerStyle={{ paddingBottom: 120, direction: isRTL ? 'rtl' : 'ltr' }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, direction: isRTL ? 'rtl' : 'ltr' }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero */}
-        <View style={st.hero}>
-          <View style={st.heroTop}>
-            <Avatar src={me.photo} size={44} />
-            <View style={{ flex: 1 }}>
-              <T size={12} color={colors.darkMuted}>{t.goodMorning}</T>
-              <T w={500} size={16} color="#FFFFFF">{me[lang]}</T>
-            </View>
-            <IconButton name="bell" dark label={t.notifications} />
+        {/* Greeting */}
+        <View style={st.top}>
+          <Avatar src={me.photo} size={44} />
+          <View style={{ flex: 1 }}>
+            <T size={12} color={colors.muted}>{t.goodMorning}</T>
+            <T w={600} size={16}>{me[lang]}</T>
           </View>
-
-          <T size={13} color={colors.darkMuted}>
-            {net === 0 ? t.allSettled : net > 0 ? t.overallOwed : t.overallOwe}
-          </T>
-          <T w={500} size={48} color="#FFFFFF" style={{ lineHeight: 58, marginTop: 2 }}>
-            {money(Math.abs(net), lang)}
-          </T>
-          <View style={{ flexDirection: 'row', gap: 14, marginTop: 4, paddingBottom: 46 }}>
-            <T size={12} color={colors.darkMuted}>{t.owedSum(money(owed, lang))}</T>
-            <T size={12} color={colors.darkMuted}>{t.youOweSum(money(owe, lang))}</T>
-          </View>
-
-          {/* corner notch with "Add expense" */}
-          <View
-            style={[
-              st.notch,
-              isRTL
-                ? { left: 0, borderTopRightRadius: 30, paddingRight: 8 }
-                : { right: 0, borderTopLeftRadius: 30, paddingLeft: 8 },
-            ]}
-          >
-            <Pressable
-              onPress={() => router.push('/add-expense')}
-              style={[st.addBtn, isRTL ? { paddingRight: 6, paddingLeft: 16 } : { paddingLeft: 6, paddingRight: 16 }]}
-              accessibilityRole="button"
-            >
-              <View style={st.plus}>
-                <Icon name="plus" size={16} color={colors.ink} stroke={2} />
-              </View>
-              <T w={500} size={14} color="#FFFFFF">{t.addExpense}</T>
-            </Pressable>
-          </View>
+          <IconButton name="bell" label={t.notifications} />
         </View>
+
+        {/* Balance card */}
+        <Card style={{ paddingBottom: 18 }}>
+          <View style={st.cardHead}>
+            <T size={14} color={colors.muted}>
+              {net === 0 ? t.allSettled : net > 0 ? t.overallOwed : t.overallOwe}
+            </T>
+            {debtors.length > 0 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <AvatarStack srcs={debtors.map((p) => people[p].photo)} size={22} ring={colors.surface} />
+                <T w={600} size={13} color={colors.green}>{t.peopleOweYou(debtors.length)}</T>
+              </View>
+            ) : null}
+          </View>
+          <View style={{ marginTop: 6 }}>
+            <BigMoney fils={Math.abs(net)} size={46} />
+          </View>
+          <View style={{ marginTop: 14 }}>
+            <Progress value={owed + owe ? owed / (owed + owe) : 0} color={colors.ink} />
+          </View>
+          <View style={[st.cardHead, { marginTop: 12 }]}>
+            <T size={13} color={colors.muted}>{t.owedSum(money(owed, lang))}</T>
+            <T size={13} color={owe ? colors.accent : colors.muted}>{t.youOweSum(money(owe, lang))}</T>
+          </View>
+        </Card>
 
         {/* Quick actions */}
         <View style={st.actions}>
@@ -108,34 +102,36 @@ export default function Home() {
         </View>
 
         {/* Balances with people */}
-        <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
+        <View style={{ marginTop: 24 }}>
           <SectionHead title={t.balances} />
           {rows.length === 0 ? (
             <T color={colors.muted}>{t.nothingOwed}</T>
           ) : (
-            <View style={{ gap: 8 }}>
-              {rows.slice(0, 4).map((r) => {
+            <View style={{ gap: 4 }}>
+              {rows.slice(0, 5).map((r) => {
                 const p = people[r.person];
                 const g = store.groups.find((x) => x.id === r.groupId)!;
+                const mine = r.amount < 0;
                 return (
                   <Pressable
                     key={r.person + r.groupId}
                     accessibilityRole="button"
                     onPress={() =>
-                      r.amount < 0
+                      mine
                         ? router.push({ pathname: '/settle', params: { group: r.groupId, to: r.person } })
                         : router.push({ pathname: '/group/[id]', params: { id: r.groupId } })
                     }
-                    style={st.row}
+                    style={st.person}
                   >
-                    <Avatar src={p.photo} size={40} />
+                    <Avatar src={p.photo} size={44} />
                     <View style={{ flex: 1 }}>
-                      <T w={500}>{p[lang]}</T>
-                      <T size={12} color={colors.muted}>{g.name[lang]}</T>
+                      <T w={600}>{p[lang]}</T>
+                      <T size={12} color={mine ? colors.accent : colors.green}>
+                        {mine ? t.youOwe : t.owesYou} · <T size={12} color={colors.muted}>{g.name[lang]}</T>
+                      </T>
                     </View>
-                    <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-                      <T size={11} color={colors.muted}>{r.amount > 0 ? t.owesYou : t.youOwe}</T>
-                      <T w={500} color={r.amount > 0 ? colors.ink : colors.red}>{money(Math.abs(r.amount), lang)}</T>
+                    <View style={st.pill}>
+                      <T w={600} size={15}>{money(Math.abs(r.amount), lang)}</T>
                     </View>
                   </Pressable>
                 );
@@ -145,7 +141,7 @@ export default function Home() {
         </View>
 
         {/* Groups */}
-        <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
+        <View style={{ marginTop: 20 }}>
           <SectionHead title={t.groups} action={t.viewAll} onAction={() => router.push('/groups')} />
           <View style={{ gap: 8 }}>
             {store.groups.slice(0, 3).map((g) => (
@@ -156,8 +152,8 @@ export default function Home() {
       </ScrollView>
 
       {toast ? (
-        <View style={st.toast} pointerEvents="none">
-          <T size={13} color="#FFFFFF" style={{ textAlign: 'center' }}>{toast}</T>
+        <View style={st.toastWrap} pointerEvents="none">
+          <TopToast title={toast} />
         </View>
       ) : null}
     </SafeAreaView>
@@ -165,37 +161,12 @@ export default function Home() {
 }
 
 const st = StyleSheet.create({
-  hero: {
-    backgroundColor: colors.dark,
-    marginHorizontal: 8,
-    borderRadius: radius.hero,
-    padding: 18,
-    paddingBottom: 22,
-    overflow: 'hidden',
-  },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 22 },
-  notch: { position: 'absolute', bottom: 0, backgroundColor: colors.bg, paddingTop: 8 },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.ink,
-    borderRadius: 999,
-    height: 48,
-  },
-  plus: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8, paddingBottom: 16 },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   actions: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     backgroundColor: colors.ink,
-    marginHorizontal: 20,
     marginTop: 10,
     borderRadius: 24,
     paddingVertical: 16,
@@ -210,21 +181,13 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  pill: {
     backgroundColor: colors.surface,
-    borderRadius: radius.tile,
-    padding: 12,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    height: 40,
+    justifyContent: 'center',
   },
-  toast: {
-    position: 'absolute',
-    bottom: 100,
-    alignSelf: 'center',
-    backgroundColor: colors.ink,
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
+  toastWrap: { position: 'absolute', top: 56, left: 16, right: 16 },
 });

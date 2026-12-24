@@ -1,0 +1,14 @@
+# Builds an Android preview (installable APK) every time code is pushed to main.
+name: Android preview build
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android preview
+    type: build
+    params:
+      platform: android
+      profile: preview

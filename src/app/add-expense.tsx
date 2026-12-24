@@ -1,13 +1,17 @@
-// Add expense: what, how much, who paid, split equally between who
-import { useState } from 'react';
+// Add expense (split bill): who, what, how much, and how to split it
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Avatar, Button, Screen, T, TopBar } from '../components/ui';
+import { AmountPill, Avatar, Button, Card, Chip, Screen, Segmented, SplitBar, T, TopBar } from '../components/ui';
+import { AddPeopleSheet, MembersPill } from '../components/People';
 import { Icon } from '../components/Icon';
 import { money, useLang } from '../lib/i18n';
-import { ME, PersonId, people, splitEqually, useStore } from '../lib/store';
-import { colors, fonts, radius } from '../lib/theme';
+import { ME, PersonId, people, splitByUnits, splitEqually, useStore } from '../lib/store';
+import { colors, fonts, personColors } from '../lib/theme';
+
+type Mode = 'equal' | 'amounts' | 'shares';
+const toFils = (s: string) => Math.round(parseFloat(s.replace(',', '.').replace(/[^\d.]/g, '')) * 1000) || 0;
 
 export default function AddExpense() {
   const params = useLocalSearchParams<{ group?: string }>();
@@ -21,22 +25,38 @@ export default function AddExpense() {
   const [amountText, setAmountText] = useState('');
   const [paidBy, setPaidBy] = useState<PersonId>(ME);
   const [among, setAmong] = useState<PersonId[]>(group.members);
+  const [mode, setMode] = useState<Mode>('equal');
+  const [amounts, setAmounts] = useState<Partial<Record<PersonId, string>>>({});
+  const [units, setUnits] = useState<Partial<Record<PersonId, number>>>({});
+  const [sheet, setSheet] = useState(false);
   const [receipt, setReceipt] = useState<string | undefined>();
+
+  const total = toFils(amountText);
+  const name = (p: PersonId) => (p === ME ? t.you : people[p][lang]);
+  const colorOf = (p: PersonId) => personColors[group.members.indexOf(p) % personColors.length];
+  const unitOf = (p: PersonId) => units[p] ?? 1;
 
   const pickGroup = (id: string) => {
     const g = store.groups.find((x) => x.id === id)!;
     setGroupId(id);
     setAmong(g.members);
+    setAmounts({});
+    setUnits({});
     if (!g.members.includes(paidBy)) setPaidBy(ME);
   };
-
-  // "12.5" → 12500 fils
-  const fils = Math.round(parseFloat(amountText.replace(',', '.').replace(/[^\d.]/g, '')) * 1000) || 0;
-  const each = among.length ? splitEqually(fils, among)[among[among.length - 1]] : 0;
-  const valid = title.trim().length > 0 && fils > 0 && among.length > 0;
-  const name = (p: PersonId) => (p === ME ? t.you : people[p][lang]);
-
   const toggle = (p: PersonId) => setAmong((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p]));
+
+  // what each person owes, in fils
+  const shares = useMemo<Record<string, number>>(() => {
+    if (mode === 'equal') return splitEqually(total, among);
+    if (mode === 'shares') return splitByUnits(total, Object.fromEntries(among.map((p) => [p, units[p] ?? 1])));
+    return Object.fromEntries(among.map((p) => [p, toFils(amounts[p] ?? '')]));
+  }, [mode, total, among, amounts, units]);
+
+  const assigned = Object.values(shares).reduce((a, v) => a + v, 0);
+  const left = total - assigned;
+  const totalUnits = among.reduce((a, p) => a + unitOf(p), 0);
+  const valid = title.trim().length > 0 && total > 0 && among.length > 0 && left === 0;
 
   const pickReceipt = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -44,107 +64,166 @@ export default function AddExpense() {
   };
 
   const save = () => {
-    store.addExpense({ groupId, title: title.trim(), amount: fils, paidBy, splitAmong: among, receipt });
+    store.addExpense({
+      groupId,
+      title: title.trim(),
+      amount: total,
+      paidBy,
+      splitAmong: among,
+      mode,
+      shares: mode === 'equal' ? undefined : shares,
+      units: mode === 'shares' ? Object.fromEntries(among.map((p) => [p, unitOf(p)])) : undefined,
+      receipt,
+    });
     router.back();
   };
+
+  const summary =
+    mode === 'equal' ? (
+      <T w={600}>{money(among.length ? shares[among[0]] : 0, lang)}</T>
+    ) : mode === 'amounts' ? (
+      <T w={600} color={left === 0 ? colors.green : colors.accent}>{left === 0 ? t.allAssigned : money(Math.abs(left), lang)}</T>
+    ) : (
+      <T w={600}>{t.totalShares(totalUnits)}</T>
+    );
+  const summaryLabel =
+    mode === 'equal' ? t.eachPays : mode === 'amounts' ? (left < 0 ? t.tooMuch : t.leftToAssign) : t.totalSharesLabel;
 
   return (
     <Screen>
       <TopBar title={t.addExpense} />
-      <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {/* group */}
-        <View>
-          <T size={13} color={colors.muted} style={st.label}>{t.group}</T>
-          <View style={st.chips}>
-            {store.groups.map((g) => (
-              <Pressable
-                key={g.id}
-                onPress={() => pickGroup(g.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: g.id === groupId }}
-                style={[st.chip, g.id === groupId && st.chipOn]}
-              >
-                <T size={14} color={g.id === groupId ? '#FFFFFF' : colors.ink}>
-                  {g.emoji} {g.name[lang]}
-                </T>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {store.groups.map((g) => (
+            <Pressable
+              key={g.id}
+              onPress={() => pickGroup(g.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: g.id === groupId }}
+              style={[st.chip, g.id === groupId && st.chipOn]}
+            >
+              <T size={14} color={g.id === groupId ? '#FFFFFF' : colors.ink}>{g.emoji} {g.name[lang]}</T>
+            </Pressable>
+          ))}
+        </ScrollView>
 
-        {/* what + amount */}
-        <View style={st.field}>
-          <T size={12} color={colors.muted}>{t.forWhat}</T>
+        {/* split with */}
+        <Card>
+          <View style={st.head}>
+            <T w={600}>{t.splitWith}</T>
+            <T size={13} color={colors.muted}>{t.peopleN(among.length)}</T>
+          </View>
+          <View style={{ marginTop: 12 }}>
+            <MembersPill ids={among} onAdd={() => setSheet(!sheet)} open={sheet} />
+          </View>
+        </Card>
+
+        {/* what + total */}
+        <Card>
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder={t.forWhatHint}
+            placeholder={t.forWhat}
             placeholderTextColor={colors.muted}
-            style={[st.input, { textAlign: isRTL ? 'right' : 'left' }]}
+            style={[st.title, { textAlign: isRTL ? 'right' : 'left' }]}
             accessibilityLabel={t.forWhat}
           />
-        </View>
-        <View style={st.field}>
-          <T size={12} color={colors.muted}>{t.amount}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, direction: 'ltr' }}>
-            <T w={500} size={28}>JD</T>
-            <TextInput
-              value={amountText}
-              onChangeText={setAmountText}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              placeholderTextColor={colors.muted}
-              style={[st.input, { fontSize: 28, fontFamily: fonts[500] }]}
-              accessibilityLabel={t.amount}
-            />
+          <T size={12} color={colors.muted}>{t.todayPaidBy(name(paidBy))}</T>
+          <View style={{ marginTop: 14 }}>
+            <T size={14} color={colors.muted}>{t.amount}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'flex-end', gap: 6, direction: 'ltr' }}>
+              <T w={500} size={18} color={colors.muted}>JD</T>
+              <TextInput
+                value={amountText}
+                onChangeText={setAmountText}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                placeholderTextColor="#C4C4C4"
+                selectionColor={colors.accent}
+                style={st.total}
+                accessibilityLabel={t.amount}
+              />
+            </View>
           </View>
-        </View>
+        </Card>
 
         {/* paid by */}
-        <View>
-          <T size={13} color={colors.muted} style={st.label}>{t.whoPaid}</T>
-          <View style={st.chips}>
-            {group.members.map((p) => (
-              <Pressable
-                key={p}
-                onPress={() => setPaidBy(p)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: paidBy === p }}
-                style={[st.personChip, paidBy === p && st.chipOn]}
-              >
-                <Avatar src={people[p].photo} size={26} />
-                <T size={14} color={paidBy === p ? '#FFFFFF' : colors.ink}>{name(p)}</T>
-              </Pressable>
-            ))}
-          </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+          <T size={13} color={colors.muted} style={{ width: '100%' }}>{t.whoPaid}</T>
+          {among.map((p) => (
+            <Pressable
+              key={p}
+              onPress={() => setPaidBy(p)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: paidBy === p }}
+              style={[st.personChip, isRTL ? { paddingLeft: 14 } : { paddingRight: 14 }, paidBy === p && st.chipOn]}
+            >
+              <Avatar src={people[p].photo} size={28} />
+              <T size={14} color={paidBy === p ? '#FFFFFF' : colors.ink}>{name(p)}</T>
+            </Pressable>
+          ))}
         </View>
 
-        {/* split between */}
-        <View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-            <T size={13} color={colors.muted}>{t.splitBetween}</T>
-            {fils > 0 && among.length > 0 ? <T size={13} color={colors.muted}>{t.each(money(each, lang))}</T> : null}
+        {/* split mode */}
+        <View style={{ marginTop: 6 }}>
+          <Segmented<Mode>
+            value={mode}
+            onChange={setMode}
+            options={[
+              { key: 'equal', label: t.equally },
+              { key: 'amounts', label: t.amounts },
+              { key: 'shares', label: t.shares },
+            ]}
+          />
+        </View>
+
+        <Card>
+          <View style={[st.head, { marginBottom: 12 }]}>
+            <T size={14} color={colors.muted}>{summaryLabel}</T>
+            {summary}
           </View>
-          <View style={{ gap: 8 }}>
-            {group.members.map((p) => {
-              const on = among.includes(p);
-              return (
-                <Pressable
-                  key={p}
-                  onPress={() => toggle(p)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  style={st.row}
-                >
-                  <Avatar src={people[p].photo} size={36} />
-                  <T style={{ flex: 1 }}>{name(p)}</T>
-                  <View style={[st.box, on && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
-                    {on ? <Icon name="check" size={14} color="#FFFFFF" stroke={2.4} /> : null}
+          <SplitBar parts={among.map((p) => ({ label: name(p), color: colorOf(p), value: total ? shares[p] ?? 0 : 1 }))} />
+        </Card>
+
+        {/* people */}
+        <View style={{ gap: 2 }}>
+          {among.map((p) => {
+            const v = shares[p] ?? 0;
+            const pct = total ? Math.round((v / total) * 100) : 0;
+            return (
+              <View key={p} style={st.row}>
+                <Avatar src={people[p].photo} size={44} />
+                <View style={{ flex: 1 }}>
+                  <T w={600}>{name(p)}</T>
+                  <T size={12} color={colors.muted}>
+                    {mode === 'shares' ? t.sharesSub(unitOf(p), money(v, lang)) : t.pctOfBill(pct)}
+                  </T>
+                </View>
+                {p === paidBy ? <Chip label={t.covered} icon="lock" /> : null}
+                {mode === 'shares' ? (
+                  <View style={st.stepper}>
+                    <Pressable
+                      onPress={() => setUnits({ ...units, [p]: Math.max(1, unitOf(p) - 1) })}
+                      accessibilityRole="button"
+                      accessibilityLabel="−"
+                      style={st.step}
+                    >
+                      <Icon name="minus" size={14} color={colors.ink} stroke={2} />
+                    </Pressable>
+                    <T w={600} style={{ minWidth: 28, textAlign: 'center' }}>×{unitOf(p)}</T>
+                    <Pressable onPress={() => setUnits({ ...units, [p]: unitOf(p) + 1 })} accessibilityRole="button" accessibilityLabel="+" style={st.step}>
+                      <Icon name="plus" size={14} color={colors.ink} stroke={2} />
+                    </Pressable>
                   </View>
-                </Pressable>
-              );
-            })}
-          </View>
+                ) : mode === 'amounts' ? (
+                  <AmountPill text={amounts[p] ?? ''} onChangeText={(x) => setAmounts({ ...amounts, [p]: x })} label={name(p)} />
+                ) : (
+                  <AmountPill fils={v} muted={p === paidBy} />
+                )}
+              </View>
+            );
+          })}
         </View>
 
         {/* receipt */}
@@ -156,53 +235,22 @@ export default function AddExpense() {
       </ScrollView>
 
       <Button label={t.saveExpense} disabled={!valid} onPress={save} />
+
+      {sheet ? <AddPeopleSheet candidates={group.members} picked={among} onToggle={toggle} onClose={() => setSheet(false)} /> : null}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  label: { marginBottom: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chip: { height: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.surface, justifyContent: 'center' },
-  personChip: {
-    height: 40,
-    paddingHorizontal: 8,
-    paddingEnd: 14,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   chipOn: { backgroundColor: colors.ink },
-  field: { backgroundColor: colors.surface, borderRadius: radius.field, paddingHorizontal: 16, paddingVertical: 12 },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts[400],
-    fontSize: 17,
-    color: colors.ink,
-    paddingVertical: 4,
-    outlineStyle: 'none' as any, // web only
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.tile,
-    padding: 10,
-    paddingHorizontal: 12,
-  },
-  box: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: colors.muted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  personChip: { height: 40, paddingHorizontal: 6, borderRadius: 999, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { fontFamily: fonts[600], fontSize: 18, color: colors.ink, padding: 0, marginBottom: 2, outlineStyle: 'none' as any },
+  total: { fontFamily: fonts[600], fontSize: 36, color: colors.ink, padding: 0, width: 180, textAlign: 'right', outlineStyle: 'none' as any },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, borderRadius: 999, padding: 4, direction: 'ltr' },
+  step: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   receipt: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -210,7 +258,8 @@ const st = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: '#CFCFCF',
-    borderRadius: radius.tile,
+    borderRadius: 16,
     padding: 16,
+    marginTop: 4,
   },
 });

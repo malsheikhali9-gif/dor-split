@@ -75,6 +75,33 @@ const paths = {
       <Circle cx={12} cy={13} r={3.5} />
     </>
   ),
+  clock: (
+    <>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 7v5l3 2" />
+    </>
+  ),
+  lock: (
+    <>
+      <Rect x={5} y={11} width={14} height={10} rx={2} />
+      <Path d="M8 11V8a4 4 0 018 0v3" />
+    </>
+  ),
+  search: (
+    <>
+      <Circle cx={11} cy={11} r={7} />
+      <Path d="M20 20l-3.5-3.5" />
+    </>
+  ),
+  message: <Path d="M4 5h16v11H8l-4 4z" />,
+  flag: <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  xCircle: (
+    <>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M9 9l6 6M15 9l-6 6" />
+    </>
+  ),
+  minus: <Path d="M5 12h14" />,
   globe: (
     <>
       <Circle cx={12} cy={12} r={9} />
