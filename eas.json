@@ -21,6 +21,15 @@
       "autoIncrement": true,
       "environment": "production",
       "channel": "production"
+    },
+    "simulator": {
+      "extends": "development",
+      "developmentClient": false,
+      "distribution": "internal",
+      "environment": "preview",
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
